@@ -1,0 +1,844 @@
+import { useState } from “react”;
+
+/* ─── Emotion definitions ───────────────────────────── */
+const EMOTIONS = [
+{ id:“happy”,    emoji:“😊”, label:“มีความสุข”,  color:”#FFD93D”, bg:”#FFFDE7” },
+{ id:“sad”,      emoji:“😢”, label:“เศร้า”,       color:”#74B9FF”, bg:”#E3F2FD” },
+{ id:“stressed”, emoji:“😤”, label:“เครียด”,      color:”#FF7675”, bg:”#FFEBEE” },
+{ id:“tired”,    emoji:“😴”, label:“เหนื่อย”,     color:”#A29BFE”, bg:”#EDE7F6” },
+{ id:“excited”,  emoji:“🤩”, label:“ตื่นเต้น”,    color:”#55EFC4”, bg:”#E8F5E9” },
+{ id:“anxious”,  emoji:“😰”, label:“วิตกกังวล”,   color:”#FDCB6E”, bg:”#FFF8E1” },
+{ id:“angry”,    emoji:“😡”, label:“หงุดหงิด”,    color:”#E17055”, bg:”#FBE9E7” },
+{ id:“lonely”,   emoji:“🥺”, label:“เหงา”,        color:”#A0AEC0”, bg:”#ECEFF1” },
+];
+
+/* ─── Food database (expanded, with reason per emotion) */
+const FOOD_DB = [
+{ name:“สลัดผลไม้รวม”,    cal:150, carb:38, protein:2,   fat:0.5, emoji:“🥗” },
+{ name:“โยเกิร์ตกรีก”,    cal:120, carb:9,  protein:15,  fat:3,   emoji:“🥛” },
+{ name:“ข้าวผัดไข่”,      cal:350, carb:55, protein:12,  fat:9,   emoji:“🍳” },
+{ name:“ต้มยำกุ้ง”,       cal:180, carb:8,  protein:22,  fat:7,   emoji:“🍲” },
+{ name:“ผัดผักรวม”,       cal:130, carb:18, protein:5,   fat:4,   emoji:“🥦” },
+{ name:“ข้าวสวย”,         cal:200, carb:45, protein:4,   fat:0.5, emoji:“🍚” },
+{ name:“กล้วย”,           cal:90,  carb:23, protein:1,   fat:0.3, emoji:“🍌” },
+{ name:“นมอัลมอนด์”,     cal:60,  carb:8,  protein:1,   fat:2.5, emoji:“🥤” },
+{ name:“แอปเปิ้ล”,        cal:80,  carb:21, protein:0.4, fat:0.2, emoji:“🍎” },
+{ name:“อกไก่ย่าง”,      cal:165, carb:0,  protein:31,  fat:3.6, emoji:“🍗” },
+{ name:“ปลาแซลมอนนึ่ง”,   cal:208, carb:0,  protein:28,  fat:11,  emoji:“🐟” },
+{ name:“ข้าวโอ๊ต”,        cal:150, carb:27, protein:5,   fat:3,   emoji:“🌾” },
+{ name:“อะโวคาโด”,        cal:160, carb:9,  protein:2,   fat:15,  emoji:“🥑” },
+{ name:“ชาร้อนไม่มีน้ำตาล”,cal:5,  carb:1,  protein:0,   fat:0,   emoji:“🍵” },
+{ name:“ถั่วอัลมอนด์”,    cal:170, carb:6,  protein:6,   fat:15,  emoji:“🥜” },
+{ name:“สมูทตี้เบอร์รี่”,  cal:140, carb:30, protein:3,   fat:1,   emoji:“🫐” },
+{ name:“ซุปฟักทองอุ่นๆ”,   cal:110, carb:18, protein:3,   fat:4,   emoji:“🎃” },
+{ name:“ดาร์กช็อกโกแลต”,  cal:170, carb:20, protein:2,   fat:12,  emoji:“🍫” },
+{ name:“สตรอว์เบอร์รี่”,   cal:50,  carb:12, protein:1,   fat:0.5, emoji:“🍓” },
+{ name:“ไข่ต้ม”,           cal:78,  carb:0.6,protein:6,   fat:5,   emoji:“🥚” },
+];
+
+/* Food reason by emotion — maps foodName → reason string */
+const FOOD_REASONS = {
+happy: {
+“สลัดผลไม้รวม”:  “วิตามิน C จากผลไม้ช่วยเสริมระบบภูมิคุ้มกันและรักษาพลังงานให้คงอยู่ตลอดวัน”,
+“โยเกิร์ตกรีก”:  “โปรไบโอติกส์ในโยเกิร์ตช่วยรักษาสุขภาพลำไส้ ซึ่งเชื่อมโยงกับอารมณ์ดีในระยะยาว”,
+“สมูทตี้เบอร์รี่”: “แอนโทไซยานินในเบอร์รี่เป็นสารต้านอนุมูลอิสระชั้นยอด ช่วยให้สมองแจ่มใส”,
+},
+sad: {
+“ต้มยำกุ้ง”:     “อาหารอุ่นๆ ช่วยกระตุ้นความรู้สึกสบายใจ พริกช่วยหลั่งเอ็นดอร์ฟินตามธรรมชาติ”,
+“ดาร์กช็อกโกแลต”:“ช็อกโกแลตดาร์กกระตุ้นการหลั่งเซโรโทนิน ช่วยยกระดับอารมณ์ในระยะสั้น”,
+“ปลาแซลมอนนึ่ง”:  “โอเมก้า-3 จากปลาช่วยลดการอักเสบในสมองและเชื่อมโยงกับการลดภาวะซึมเศร้า”,
+“ซุปฟักทองอุ่นๆ”: “ซุปร้อนอุ่นใจเหมือนกอดตัวเอง ฟักทองมีสาร Tryptophan ช่วยผลิตเซโรโทนิน”,
+},
+stressed: {
+“ผัดผักรวม”:     “ผักสีเขียวอุดมแมกนีเซียม ช่วยผ่อนคลายระบบประสาทที่ตึงเครียด”,
+“แอปเปิ้ล”:      “การเคี้ยวแอปเปิ้ลกรุบกรอบช่วยระบาย และวิตามิน C ช่วยลดคอร์ติซอล (ฮอร์โมนเครียด)”,
+“ชาร้อนไม่มีน้ำตาล”:“L-Theanine ในชาช่วยให้ผ่อนคลายโดยไม่ง่วง ลดระดับความเครียดได้จริง”,
+“ถั่วอัลมอนด์”:  “แมกนีเซียมสูง ช่วยควบคุมการตอบสนองต่อความเครียด และกรดไขมันดีช่วยให้อิ่มนาน”,
+},
+tired: {
+“อกไก่ย่าง”:    “โปรตีนสูงช่วยฟื้นฟูกล้ามเนื้อและให้พลังงานยาวนาน ไม่ทำให้ง่วงหลังกิน”,
+“ข้าวโอ๊ต”:     “คาร์บเชิงซ้อนค่อยๆ ปลดปล่อยพลังงานอย่างสม่ำเสมอ ป้องกันอาการน้ำตาลตก”,
+“กล้วย”:        “กล้วยมีโพแทสเซียมและน้ำตาลธรรมชาติที่ให้พลังงานเร็ว เหมาะสำหรับเติมแรงระหว่างวัน”,
+“ไข่ต้ม”:       “โปรตีนและไขมันดีในไข่ให้พลังงานคงที่ มีโคลีนช่วยให้สมองตื่นตัว”,
+},
+excited: {
+“สลัดผลไม้รวม”: “เบาสบาย ย่อยง่าย ไม่ทำให้อ้วนระหว่างที่กำลังฟินอยู่ วิตามินเสริมพลังงาน”,
+“อกไก่ย่าง”:    “โปรตีนช่วยรองรับกิจกรรมพลังงานสูงที่กำลังจะตาม ไม่หนักท้อง”,
+“สตรอว์เบอร์รี่”: “ผลไม้สดชื่นเข้ากับอารมณ์ตื่นเต้น วิตามิน C ช่วยรักษาระดับพลังงาน”,
+},
+anxious: {
+“ชาร้อนไม่มีน้ำตาล”:“L-Theanine ในชาเขียว/ชาสมุนไพรช่วยลดความวิตกกังวลโดยตรงและผ่อนคลายสมอง”,
+“อะโวคาโด”:      “ไขมันดีและโพแทสเซียมสูงช่วยลดความดันโลหิต ทำให้ระบบประสาทสงบลง”,
+“ปลาแซลมอนนึ่ง”:  “โอเมก้า-3 ช่วยลดการตอบสนองของสมองต่อความวิตกกังวล งานวิจัยพบว่าลดอาการได้จริง”,
+“ถั่วอัลมอนด์”:  “แมกนีเซียมและวิตามิน E ช่วยบรรเทาความวิตกกังวล กินทีละน้อยเพื่อผ่อนคลาย”,
+},
+angry: {
+“ชาร้อนไม่มีน้ำตาล”:“พิธีกรรมการชงชาช่วยชะลอความโกรธ L-Theanine ลดระดับคอร์ติซอลที่พุ่งสูง”,
+“สตรอว์เบอร์รี่”: “วิตามิน C สูงมากช่วยต้านฮอร์โมนความเครียดที่มักมาพร้อมกับความโกรธ”,
+“ผัดผักรวม”:     “การเคี้ยวอาหารจนละเอียดช่วยระบายความหงุดหงิด ผักอุดมแมกนีเซียมคลายกล้ามเนื้อตึง”,
+“อะโวคาโด”:      “ไขมันดีช่วยให้สมองสงบ โพแทสเซียมลดความดันที่พุ่งสูงจากความโกรธ”,
+},
+lonely: {
+“ซุปฟักทองอุ่นๆ”: “อาหารอุ่นๆ กระตุ้นความรู้สึกอบอุ่นและปลอดภัย ฟักทองมีสาร Tryptophan ช่วยผลิตเซโรโทนิน”,
+“ดาร์กช็อกโกแลต”:“เพนิลเอทิลามีนในช็อกโกแลตกระตุ้นความรู้สึกดี และรสชาติหวานละมุนช่วยปลอบใจ”,
+“โยเกิร์ตกรีก”:  “แบคทีเรียดีช่วยสร้างสารสื่อประสาทในลำไส้ ซึ่งมีผลต่ออารมณ์โดยตรง”,
+“ข้าวโอ๊ต”:      “คาร์บอุ่นๆ ช่วยเพิ่มเซโรโทนิน ความรู้สึกอิ่มจากโอ๊ตช่วยผ่อนคลายความเหงาได้บ้าง”,
+},
+};
+
+/* Recommended food list per emotion */
+const EMOTION_FOOD_MAP = {
+happy:    [“สลัดผลไม้รวม”,“โยเกิร์ตกรีก”,“สมูทตี้เบอร์รี่”],
+sad:      [“ต้มยำกุ้ง”,“ดาร์กช็อกโกแลต”,“ปลาแซลมอนนึ่ง”,“ซุปฟักทองอุ่นๆ”],
+stressed: [“ผัดผักรวม”,“แอปเปิ้ล”,“ชาร้อนไม่มีน้ำตาล”,“ถั่วอัลมอนด์”],
+tired:    [“อกไก่ย่าง”,“ข้าวโอ๊ต”,“กล้วย”,“ไข่ต้ม”],
+excited:  [“สลัดผลไม้รวม”,“อกไก่ย่าง”,“สตรอว์เบอร์รี่”],
+anxious:  [“ชาร้อนไม่มีน้ำตาล”,“อะโวคาโด”,“ปลาแซลมอนนึ่ง”,“ถั่วอัลมอนด์”],
+angry:    [“ชาร้อนไม่มีน้ำตาล”,“สตรอว์เบอร์รี่”,“ผัดผักรวม”,“อะโวคาโด”],
+lonely:   [“ซุปฟักทองอุ่นๆ”,“ดาร์กช็อกโกแลต”,“โยเกิร์ตกรีก”,“ข้าวโอ๊ต”],
+};
+
+const EMOTION_AI_MSG = {
+happy:    “วันนี้คุณดูมีความสุขมาก! เลือกอาหารสดใสเพื่อรักษาพลังงานที่ดีนี้ไว้ตลอดวันนะคะ ✨”,
+sad:      “เข้าใจนะคะ วันนี้อาจไม่ได้ดีที่สุด อาหารบางอย่างช่วยกระตุ้นเซโรโทนินและทำให้รู้สึกดีขึ้นได้ค่ะ 💙”,
+stressed: “ความเครียดเกิดขึ้นได้ค่ะ อาหารที่มีแมกนีเซียมและ L-Theanine จะช่วยผ่อนคลายระบบประสาทนะคะ 🌿”,
+tired:    “ร่างกายต้องการพลังงานฟื้นฟูค่ะ เลือกโปรตีนสูงและคาร์บเชิงซ้อนเพื่อพลังงานยาวนาน ⚡”,
+excited:  “พลังงานเต็มเปี่ยมเลย! เลือกอาหารเบาย่อยง่ายเพื่อรองรับกิจกรรมทั้งวันนะคะ 🎯”,
+anxious:  “วิตกกังวลเป็นเรื่องปกติค่ะ อาหารบางชนิดช่วยสงบระบบประสาทและลดความเครียดสะสมได้จริงนะคะ 🫶”,
+angry:    “หายใจลึกๆ นะคะ บางเมนูช่วยลดระดับคอร์ติซอลและทำให้รู้สึกสงบได้ในระดับหนึ่งเลยค่ะ 🧘”,
+lonely:   “เธออยู่คนเดียวอาจรู้สึกหนักใจ อาหารอุ่นๆ และรสชาติดีๆ ช่วยปลอบใจและเพิ่มสารความสุขได้ค่ะ 🤗”,
+};
+
+/* ─── Quiz questions (8 ข้อ) ────────────────────────── */
+const QUESTIONS = [
+{
+id:“sleep”, category:“💤 การนอน”,
+q:“คืนที่แล้วคุณนอนหลับอย่างไร?”,
+opts:[
+{ label:“😴 หลับสบายมาก”,    value:0, score:{ happy:2, excited:1 } },
+{ label:“😐 พอใช้ได้”,        value:1, score:{} },
+{ label:“😩 หลับๆ ตื่นๆ”,     value:2, score:{ tired:2, stressed:1 } },
+{ label:“😫 แทบไม่ได้นอน”,    value:3, score:{ tired:3, anxious:1 } },
+],
+},
+{
+id:“energy”, category:“⚡ พลังงาน”,
+q:“ตอนนี้คุณรู้สึกมีพลังงานแค่ไหน?”,
+opts:[
+{ label:“🔥 เต็มพลัง พร้อมสู้”,value:0, score:{ excited:2, happy:1 } },
+{ label:“🙂 พอดี ปกติ”,         value:1, score:{ happy:1 } },
+{ label:“😪 ล้า ไม่ค่อยมีแรง”,  value:2, score:{ tired:2 } },
+{ label:“🪫 หมดแบตเลย”,          value:3, score:{ tired:3, sad:1 } },
+],
+},
+{
+id:“mood”, category:“😌 อารมณ์”,
+q:“อารมณ์โดยรวมของคุณตอนนี้เป็นอย่างไร?”,
+opts:[
+{ label:“😊 ดี มีความสุข”,       value:0, score:{ happy:3 } },
+{ label:“😌 สงบ ผ่อนคลาย”,       value:1, score:{ happy:1 } },
+{ label:“😟 กังวล ไม่สบายใจ”,    value:2, score:{ anxious:3, stressed:1 } },
+{ label:“😢 เศร้า หดหู่”,         value:3, score:{ sad:3, lonely:1 } },
+{ label:“😠 หงุดหงิด รำคาญใจ”,   value:4, score:{ angry:3, stressed:1 } },
+],
+},
+{
+id:“work”, category:“💼 งาน/การเรียน”,
+q:“งานหรือการเรียนวันนี้เป็นอย่างไร?”,
+opts:[
+{ label:“✅ ราบรื่น ทำได้ดี”,    value:0, score:{ happy:2 } },
+{ label:“😐 ปกติ ธรรมดา”,        value:1, score:{} },
+{ label:“😣 มีปัญหา กดดัน”,       value:2, score:{ stressed:2, anxious:1 } },
+{ label:“🤯 หนักมาก ท่วมหัว”,    value:3, score:{ stressed:3, tired:1 } },
+{ label:“🏖️ หยุดพัก ไม่ได้ทำ”,    value:4, score:{ happy:1, excited:1 } },
+],
+},
+{
+id:“social”, category:“👥 สังคม”,
+q:“วันนี้คุณได้พบปะหรือพูดคุยกับคนอื่นไหม?”,
+opts:[
+{ label:“🎉 เยอะมาก สนุกสนาน”,  value:0, score:{ happy:2, excited:2 } },
+{ label:“🙂 พอดี เป็นปกติ”,       value:1, score:{ happy:1 } },
+{ label:“😶 น้อยนิด ไม่ค่อยได้คุย”,value:2, score:{ lonely:2 } },
+{ label:“😔 อยู่คนเดียวตลอด”,      value:3, score:{ lonely:3, sad:1 } },
+],
+},
+{
+id:“body”, category:“🏃 ร่างกาย”,
+q:“ร่างกายของคุณรู้สึกอย่างไรตอนนี้?”,
+opts:[
+{ label:“💪 แข็งแรง ฟิต”,        value:0, score:{ happy:1, excited:2 } },
+{ label:“🙂 ปกติ ไม่มีอาการ”,     value:1, score:{} },
+{ label:“😰 ปวดหัว เกร็ง”,        value:2, score:{ stressed:2, anxious:1 } },
+{ label:“🥱 ปวดเมื่อย อ่อนเพลีย”, value:3, score:{ tired:3 } },
+],
+},
+{
+id:“appetite”, category:“🍽️ ความอยากอาหาร”,
+q:“ตอนนี้คุณรู้สึกอยากกินอาหารแบบไหน?”,
+opts:[
+{ label:“🥗 อาหารเบา สดชื่น”,     value:0, score:{ happy:1, excited:1 } },
+{ label:“🍲 อาหารอุ่น จุใจ”,       value:1, score:{ sad:1, lonely:1 } },
+{ label:“🍫 หวาน บำรุงใจ”,          value:2, score:{ sad:1, stressed:1, lonely:1 } },
+{ label:“💊 ไม่อยากกินเลย”,         value:3, score:{ tired:2, sad:1 } },
+],
+},
+{
+id:“thought”, category:“🧠 ความคิด”,
+q:“ความคิดของคุณตอนนี้เป็นอย่างไร?”,
+opts:[
+{ label:“🌈 โฟกัส คิดบวก”,         value:0, score:{ happy:2, excited:1 } },
+{ label:“💭 วนเวียน ลังเล”,          value:1, score:{ anxious:2, stressed:1 } },
+{ label:“😶‍🌫️ ว่างเปล่า ไม่อยากคิด”, value:2, score:{ tired:2, sad:1 } },
+{ label:“😤 หงุดหงิด จิตใจวุ่นวาย”, value:3, score:{ angry:2, stressed:1 } },
+],
+},
+];
+
+/* ─── Score → Emotion ───────────────────────────────── */
+function calcEmotion(answers) {
+const totals = {};
+EMOTIONS.forEach(e => { totals[e.id] = 0; });
+Object.entries(answers).forEach(([qId, optValue]) => {
+const q   = QUESTIONS.find(q => q.id === qId);
+const opt = q?.opts.find(o => o.value === optValue);
+if (opt?.score) {
+Object.entries(opt.score).forEach(([emoId, pts]) => {
+totals[emoId] = (totals[emoId] || 0) + pts;
+});
+}
+});
+const top = Object.entries(totals).sort((a,b) => b[1]-a[1]);
+return top[0]?.[1] > 0 ? top[0][0] : “happy”;
+}
+
+/* ─── Constants ─────────────────────────────────────── */
+const MONTHS_TH   = [“ม.ค.”,“ก.พ.”,“มี.ค.”,“เม.ย.”,“พ.ค.”,“มิ.ย.”,“ก.ค.”,“ส.ค.”,“ก.ย.”,“ต.ค.”,“พ.ย.”,“ธ.ค.”];
+const MONTHS_FULL = [“มกราคม”,“กุมภาพันธ์”,“มีนาคม”,“เมษายน”,“พฤษภาคม”,“มิถุนายน”,“กรกฎาคม”,“สิงหาคม”,“กันยายน”,“ตุลาคม”,“พฤศจิกายน”,“ธันวาคม”];
+const MONTHS_EN   = [“JANUARY”,“FEBRUARY”,“MARCH”,“APRIL”,“MAY”,“JUNE”,“JULY”,“AUGUST”,“SEPTEMBER”,“OCTOBER”,“NOVEMBER”,“DECEMBER”];
+const DAYS_TH     = [“อา”,“จ”,“อ”,“พ”,“พฤ”,“ศ”,“ส”];
+const DAY_NAMES   = [“อาทิตย์”,“จันทร์”,“อังคาร”,“พุธ”,“พฤหัส”,“ศุกร์”,“เสาร์”];
+
+const MONTHLY_DATA = {
+“2025-7”:  [1820,2100,1950,2300,1780,1650,2050,1900,2200,1750,1880,2100,1970,1600,1850,2300,1720,1950,2100,1830,1760,2050,1920,1700,1850,2200,1930,1680,1900,2100,1770],
+“2025-8”:  [1900,2050,1800,1950,2100,1750,1880,2200,1650,1980,2050,1720,1900,2300,1850,1700,2000,1880,1650,2100,1950,1800,2200,1750,1900,2100,1850,1680,1950,2000,1820],
+“2025-9”:  [1850,2100,1950,1780,2000,1900,1750,2200,1850,1600,1980,2100,1750,1900,2050,1820,1650,2000,1900,1780,2100,1850,1700,1950,2200,1820,1680,1900,2050,1750],
+“2025-10”: [1950,1800,2100,1750,2000,1850,1900,2200,1650,1980,1820,2100,1750,1900,2050,1700,1850,2000,1920,1780,2100,1850,1650,1980,2200,1820,1700,1900,2050,1780,1850],
+“2025-11”: [1820,2000,1900,1750,2100,1850,1680,1950,2200,1750,1900,2050,1820,1650,2000,1900,1780,2100,1850,1700,1950,2200,1820,1680,1900,2050,1750,1850,2100,1820],
+“2025-12”: [2000,1900,1750,2100,1850,1700,1980,2200,1750,1900,2050,1820,1650,2000,1900,1780,2100,1850,1700,1950,2200,1820,1680,1900,2050,1750,1850,2100,1820,1650,2000],
+“2026-1”:  [1900,2100,1750,2050,1850,1700,1980,2200,1750,1900,2050,1820,1650,2000,1900,1780,2100,1850,1700,1950,2200,1820,1680,1900,2050,1750,1850,2100,1820,1650,2000],
+“2026-2”:  [1900,2100,1750,2050,1850,1700,1980,2200,1750,1900,2050,1820,1650,2000,1900,1780,2100,1850,1700,1950,2200,1820,1680,1900,2050,1750],
+};
+
+/* ─── Shared UI ─────────────────────────────────────── */
+function Logo({ size=32 }) {
+return (
+<div style={{ display:“flex”, alignItems:“center”, gap:8 }}>
+<div style={{ width:size, height:size, background:“linear-gradient(135deg,#81C784,#4CAF50)”, borderRadius:“50%”, display:“flex”, alignItems:“center”, justifyContent:“center”, fontSize:size*0.5, boxShadow:“0 2px 8px rgba(76,175,80,.35)” }}>🌿</div>
+<span style={{ fontWeight:800, fontSize:size*0.6, background:“linear-gradient(90deg,#2E7D32,#558B2F)”, WebkitBackgroundClip:“text”, WebkitTextFillColor:“transparent” }}>Emoeat</span>
+</div>
+);
+}
+
+function PBar({ value, max, color=”#66BB6A”, height=10 }) {
+const pct = Math.min((value/max)*100,100);
+return (
+<div style={{ background:”#E8F5E9”, borderRadius:99, height, overflow:“hidden” }}>
+<div style={{ width:`${pct}%`, height:“100%”, background:`linear-gradient(90deg,${color},${color}cc)`, borderRadius:99, transition:“width .5s ease” }} />
+</div>
+);
+}
+
+function NavBar({ active, onNav }) {
+const tabs = [
+{ id:“home”,     icon:“🏠”, label:“หน้าแรก” },
+{ id:“calendar”, icon:“📅”, label:“ปฏิทิน”  },
+{ id:“emotion”,  icon:“😊”, label:“อารมณ์”  },
+{ id:“progress”, icon:“📊”, label:“สถิติ”   },
+{ id:“profile”,  icon:“👤”, label:“โปรไฟล์” },
+];
+return (
+<div style={{ display:“flex”, justifyContent:“space-around”, alignItems:“center”, padding:“7px 0 5px”, background:”#fff”, borderTop:“1px solid #E8F5E9”, flexShrink:0 }}>
+{tabs.map(t => (
+<button key={t.id} onClick={() => onNav(t.id)}
+style={{ display:“flex”, flexDirection:“column”, alignItems:“center”, gap:2,
+background: active===t.id ? “#E8F5E9” : “transparent”,
+border:“none”, borderRadius:14, width:56, padding:“6px 2px”, cursor:“pointer”, transition:“all .2s” }}>
+<span style={{ fontSize:19, filter:active===t.id?“none”:“grayscale(50%)”, transform:active===t.id?“scale(1.15)”:“scale(1)”, transition:“transform .2s”, display:“block” }}>{t.icon}</span>
+<span style={{ fontSize:9, color:active===t.id?”#2E7D32”:”#aaa”, fontWeight:active===t.id?700:400 }}>{t.label}</span>
+</button>
+))}
+</div>
+);
+}
+
+/* ─── HOME ───────────────────────────────────────────── */
+function HomePage({ foods, onAddFood, calGoal }) {
+const totalCal  = foods.reduce((a,f)=>a+f.cal,0);
+const remaining = Math.max(calGoal-totalCal,0);
+const [showModal, setShowModal] = useState(false);
+const [search, setSearch]       = useState(””);
+const filtered = FOOD_DB.filter(f=>f.name.includes(search));
+
+return (
+<div style={{ flex:1, overflowY:“auto”, padding:“16px 16px 8px” }}>
+<div style={{ background:“white”, borderRadius:20, padding:“14px 16px”, marginBottom:14, boxShadow:“0 2px 12px rgba(0,0,0,.06)” }}>
+<div style={{ display:“flex”, justifyContent:“space-between”, alignItems:“center”, marginBottom:6 }}>
+<div style={{ display:“flex”, alignItems:“center”, gap:8 }}>
+<span style={{ fontSize:22 }}>🍽️</span>
+<span style={{ fontWeight:700, color:”#2E7D32”, fontSize:15 }}>แคลอรี่วันนี้</span>
+</div>
+<div style={{ textAlign:“right” }}>
+<span style={{ fontSize:26, fontWeight:800, color:”#1B5E20” }}>{totalCal.toLocaleString()}</span>
+<span style={{ color:”#81C784”, fontSize:13 }}> /{calGoal.toLocaleString()} kcal</span>
+</div>
+</div>
+<PBar value={totalCal} max={calGoal} />
+<div style={{ display:“flex”, justifyContent:“space-between”, marginTop:8, fontSize:12, color:”#666” }}>
+<span>🔥 กินแล้ว {totalCal.toLocaleString()} kcal</span>
+<span>เหลือ {remaining.toLocaleString()} kcal</span>
+</div>
+</div>
+
+```
+  <button onClick={() => setShowModal(true)} style={{ width:"100%", background:"linear-gradient(135deg,#4CAF50,#66BB6A)", color:"white", border:"none", borderRadius:16, padding:"14px", fontSize:15, fontWeight:700, cursor:"pointer", marginBottom:14, boxShadow:"0 4px 15px rgba(76,175,80,.4)", display:"flex", alignItems:"center", justifyContent:"center", gap:8 }}>
+    <span style={{ fontSize:20 }}>＋</span> บันทึกอาหารวันนี้
+  </button>
+
+  <div style={{ background:"white", borderRadius:20, padding:"14px 16px", boxShadow:"0 2px 12px rgba(0,0,0,.06)" }}>
+    <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:12 }}>
+      <span style={{ fontSize:20 }}>🍱</span>
+      <span style={{ fontWeight:700, color:"#2E7D32", fontSize:15 }}>รายการอาหารวันนี้</span>
+    </div>
+    {foods.length===0
+      ? <div style={{ textAlign:"center", color:"#aaa", padding:"20px 0", fontSize:14 }}>ยังไม่มีรายการอาหาร<br/>กดปุ่มด้านบนเพื่อบันทึก</div>
+      : foods.map((f,i) => (
+        <div key={i} style={{ background:"#F1F8E9", borderRadius:14, padding:"12px 14px", marginBottom:8, display:"flex", justifyContent:"space-between", alignItems:"center" }}>
+          <span>{f.emoji} {f.name}</span>
+          <span style={{ fontWeight:700, color:"#388E3C", fontSize:14 }}>{f.cal} cal</span>
+        </div>
+      ))
+    }
+  </div>
+
+  {showModal && (
+    <div style={{ position:"fixed", inset:0, background:"rgba(0,0,0,.4)", display:"flex", alignItems:"flex-end", zIndex:100 }} onClick={()=>setShowModal(false)}>
+      <div style={{ background:"white", borderRadius:"24px 24px 0 0", padding:20, width:"100%", maxHeight:"70vh", overflowY:"auto" }} onClick={e=>e.stopPropagation()}>
+        <div style={{ fontWeight:700, fontSize:16, color:"#2E7D32", marginBottom:12 }}>เลือกรายการอาหาร</div>
+        <input value={search} onChange={e=>setSearch(e.target.value)} placeholder="ค้นหาอาหาร..." style={{ width:"100%", padding:"10px 14px", borderRadius:12, border:"1.5px solid #C8E6C9", fontSize:14, marginBottom:10, boxSizing:"border-box", outline:"none" }} />
+        {filtered.map((f,i) => (
+          <div key={i} onClick={()=>{onAddFood(f);setShowModal(false);setSearch("");}} style={{ background:"#F1F8E9", borderRadius:12, padding:"11px 14px", marginBottom:8, display:"flex", justifyContent:"space-between", cursor:"pointer" }}>
+            <span>{f.emoji} {f.name}</span>
+            <span style={{ fontWeight:700, color:"#4CAF50" }}>{f.cal} cal</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  )}
+</div>
+```
+
+);
+}
+
+/* ─── EMOTION PAGE ───────────────────────────────────── */
+function EmotionPage() {
+const [phase, setPhase]         = useState(“main”);   // main | quiz | result
+const [step, setStep]           = useState(0);
+const [answers, setAnswers]     = useState({});
+const [selectedEmo, setSelectedEmo] = useState(null);
+const [detailFood, setDetailFood]   = useState(null);  // food object shown in popup
+
+const emo = selectedEmo ? EMOTIONS.find(e=>e.id===selectedEmo) : null;
+const recommended = emo
+? (EMOTION_FOOD_MAP[emo.id] || []).map(n=>FOOD_DB.find(f=>f.name===n)).filter(Boolean)
+: [];
+
+/* pick answer → auto advance */
+const pickAnswer = (qId, optValue) => {
+const newAns = { …answers, [qId]: optValue };
+setAnswers(newAns);
+if (step + 1 < QUESTIONS.length) {
+setStep(step + 1);
+} else {
+const emoId = calcEmotion(newAns);
+setSelectedEmo(emoId);
+setPhase(“result”);
+}
+};
+
+const handleIconPick = (emoId) => {
+setSelectedEmo(emoId);
+setPhase(“result”);
+};
+
+const reset = () => { setPhase(“main”); setStep(0); setAnswers({}); setSelectedEmo(null); };
+
+/* ── QUIZ SCREEN ── */
+if (phase === “quiz”) {
+const q    = QUESTIONS[step];
+const prog = ((step) / QUESTIONS.length) * 100;
+return (
+<div style={{ flex:1, overflowY:“auto”, padding:“16px” }}>
+{/* Progress */}
+<div style={{ marginBottom:16 }}>
+<div style={{ display:“flex”, justifyContent:“space-between”, marginBottom:6, fontSize:12, color:”#888” }}>
+<span>{q.category}</span>
+<span>{step+1} / {QUESTIONS.length}</span>
+</div>
+<div style={{ background:”#E8F5E9”, borderRadius:99, height:6 }}>
+<div style={{ width:`${prog}%`, height:“100%”, background:“linear-gradient(90deg,#4CAF50,#66BB6A)”, borderRadius:99, transition:“width .3s” }} />
+</div>
+</div>
+
+```
+    {/* Question */}
+    <div style={{ background:"white", borderRadius:20, padding:"20px 18px", marginBottom:14, boxShadow:"0 2px 12px rgba(0,0,0,.07)" }}>
+      <div style={{ fontWeight:800, fontSize:17, color:"#1B5E20", lineHeight:1.5, marginBottom:18 }}>{q.q}</div>
+      <div style={{ display:"flex", flexDirection:"column", gap:10 }}>
+        {q.opts.map(opt => (
+          <button key={opt.value} onClick={() => pickAnswer(q.id, opt.value)}
+            style={{ background:"#F9FBF7", border:"2px solid #C8E6C9", borderRadius:14, padding:"13px 16px", cursor:"pointer", fontSize:14, fontWeight:600, color:"#333", textAlign:"left", transition:"all .15s", display:"flex", alignItems:"center", gap:10 }}>
+            {opt.label}
+          </button>
+        ))}
+      </div>
+    </div>
+
+    {step > 0 && (
+      <button onClick={() => setStep(step-1)} style={{ background:"transparent", border:"none", color:"#aaa", cursor:"pointer", fontSize:13, width:"100%", textAlign:"center" }}>
+        ← ย้อนกลับ
+      </button>
+    )}
+    <button onClick={reset} style={{ background:"transparent", border:"none", color:"#ccc", cursor:"pointer", fontSize:12, width:"100%", textAlign:"center", marginTop:4 }}>
+      ยกเลิก
+    </button>
+  </div>
+);
+```
+
+}
+
+/* ── RESULT SCREEN ── */
+if (phase === “result” && emo) {
+return (
+<div style={{ flex:1, overflowY:“auto”, padding:“16px” }}>
+{/* Emotion result banner */}
+<div style={{ background:`linear-gradient(135deg,${emo.color}40,${emo.bg})`, borderRadius:24, padding:“22px 20px”, marginBottom:16, textAlign:“center”, border:`2px solid ${emo.color}60` }}>
+<div style={{ fontSize:54, marginBottom:6 }}>{emo.emoji}</div>
+<div style={{ fontWeight:800, fontSize:20, color:”#1B5E20”, marginBottom:6 }}>
+อารมณ์วันนี้: <span style={{ color:emo.color===”#FFD93D”?”#B7950B”:emo.color }}>{emo.label}</span>
+</div>
+<div style={{ background:“rgba(255,255,255,.7)”, borderRadius:14, padding:“10px 14px”, fontSize:13, color:”#2E7D32”, lineHeight:1.6, textAlign:“left” }}>
+<span style={{ fontSize:16 }}>✨ </span>{EMOTION_AI_MSG[emo.id]}
+</div>
+</div>
+
+```
+    {/* Recommended foods with reason */}
+    <div style={{ background:"white", borderRadius:20, padding:"16px", marginBottom:14, boxShadow:"0 2px 12px rgba(0,0,0,.06)" }}>
+      <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:14 }}>
+        <span style={{ fontSize:20 }}>🍽️</span>
+        <div>
+          <div style={{ fontWeight:800, color:"#2E7D32", fontSize:15 }}>เมนูแนะนำสำหรับอารมณ์ของคุณ</div>
+          <div style={{ fontSize:11, color:"#aaa" }}>กดการ์ดเพื่อดูเหตุผลที่แนะนำ</div>
+        </div>
+      </div>
+
+      {recommended.map((f, i) => {
+        const reason = FOOD_REASONS[emo.id]?.[f.name];
+        const isOpen = detailFood?.name === f.name;
+        return (
+          <div key={i} onClick={() => setDetailFood(isOpen ? null : f)}
+            style={{ borderRadius:16, marginBottom:10, overflow:"hidden", border: isOpen ? `2px solid ${emo.color}` : "2px solid #E8F5E9", transition:"all .2s", cursor:"pointer" }}>
+            {/* Card header */}
+            <div style={{ background: isOpen ? `${emo.color}15` : "#F9FBF7", padding:"12px 14px" }}>
+              <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center" }}>
+                <div style={{ display:"flex", alignItems:"center", gap:10 }}>
+                  <span style={{ fontSize:26, lineHeight:1 }}>{f.emoji}</span>
+                  <div>
+                    <div style={{ fontWeight:700, fontSize:14, color:"#1B5E20" }}>{f.name}</div>
+                    <div style={{ fontSize:11, color:"#888" }}>คาร์บ {f.carb}g · โปรตีน {f.protein}g · ไขมัน {f.fat}g</div>
+                  </div>
+                </div>
+                <div style={{ textAlign:"right" }}>
+                  <div style={{ fontWeight:800, color:"#4CAF50", fontSize:16 }}>{f.cal}</div>
+                  <div style={{ fontSize:10, color:"#aaa" }}>kcal</div>
+                </div>
+              </div>
+            </div>
+            {/* Reason panel */}
+            {isOpen && reason && (
+              <div style={{ background:`${emo.color}20`, padding:"12px 14px", borderTop:`1px solid ${emo.color}30` }}>
+                <div style={{ fontSize:11, fontWeight:700, color: emo.color==="#FFD93D"?"#B7950B":emo.color, marginBottom:4 }}>🔬 ทำไมถึงแนะนำเมนูนี้?</div>
+                <div style={{ fontSize:13, color:"#444", lineHeight:1.6 }}>{reason}</div>
+              </div>
+            )}
+            {isOpen && !reason && (
+              <div style={{ background:"#F1F8E9", padding:"10px 14px", borderTop:"1px solid #C8E6C9" }}>
+                <div style={{ fontSize:13, color:"#555" }}>🌱 เมนูนี้เหมาะสำหรับช่วงที่คุณรู้สึก{emo.label} เพราะให้สารอาหารที่ร่างกายต้องการ</div>
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </div>
+
+    {/* Retry / pick different emotion */}
+    <div style={{ display:"flex", gap:10, marginBottom:14 }}>
+      <button onClick={() => { setPhase("quiz"); setStep(0); setAnswers({}); setSelectedEmo(null); }}
+        style={{ flex:1, background:"linear-gradient(135deg,#4CAF50,#66BB6A)", color:"white", border:"none", borderRadius:14, padding:"12px", fontSize:14, fontWeight:700, cursor:"pointer" }}>
+        🔄 ทำแบบสอบถามใหม่
+      </button>
+      <button onClick={reset} style={{ flex:1, background:"#F1F8E9", color:"#2E7D32", border:"none", borderRadius:14, padding:"12px", fontSize:14, fontWeight:700, cursor:"pointer" }}>
+        ← กลับหน้าหลัก
+      </button>
+    </div>
+  </div>
+);
+```
+
+}
+
+/* ── MAIN SCREEN ── */
+return (
+<div style={{ flex:1, overflowY:“auto”, padding:“16px” }}>
+{/* Quiz CTA */}
+<div style={{ background:“linear-gradient(135deg,#E8F5E9,#F1F8E9)”, borderRadius:20, padding:“18px”, marginBottom:14, border:“1.5px solid #C8E6C9” }}>
+<div style={{ fontWeight:800, fontSize:17, color:”#1B5E20”, marginBottom:4 }}>วันนี้คุณรู้สึกอย่างไร? 🌱</div>
+<div style={{ fontSize:13, color:”#666”, marginBottom:14, lineHeight:1.5 }}>ตอบคำถาม 8 ข้อ เพื่อให้ AI วิเคราะห์อารมณ์<br/>และแนะนำเมนูอาหารที่เหมาะกับคุณ</div>
+<button onClick={() => { setPhase(“quiz”); setStep(0); setAnswers({}); }}
+style={{ width:“100%”, background:“linear-gradient(135deg,#2E7D32,#4CAF50)”, color:“white”, border:“none”, borderRadius:14, padding:“13px”, fontSize:15, fontWeight:700, cursor:“pointer”, boxShadow:“0 4px 14px rgba(46,125,50,.3)” }}>
+📋 เริ่มทำแบบสอบถาม (8 ข้อ)
+</button>
+</div>
+
+```
+  {/* Quick emotion picker */}
+  <div style={{ background:"white", borderRadius:20, padding:"16px", marginBottom:14, boxShadow:"0 2px 12px rgba(0,0,0,.06)" }}>
+    <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:4 }}>
+      <span style={{ fontSize:18 }}>⚡</span>
+      <span style={{ fontWeight:700, color:"#2E7D32", fontSize:15 }}>หรือเลือกอารมณ์เลย</span>
+    </div>
+    <div style={{ fontSize:12, color:"#aaa", marginBottom:12 }}>สำหรับคนที่รู้แน่ๆ ว่าตอนนี้รู้สึกอย่างไร</div>
+    <div style={{ display:"grid", gridTemplateColumns:"repeat(4,1fr)", gap:8 }}>
+      {EMOTIONS.map(e => (
+        <button key={e.id} onClick={() => handleIconPick(e.id)}
+          style={{ display:"flex", flexDirection:"column", alignItems:"center", gap:5, background:e.bg, border:`1.5px solid ${e.color}50`, borderRadius:16, padding:"12px 6px", cursor:"pointer", transition:"all .2s" }}>
+          <span style={{ fontSize:26 }}>{e.emoji}</span>
+          <span style={{ fontSize:9, color:"#555", fontWeight:700, textAlign:"center", lineHeight:1.2 }}>{e.label}</span>
+        </button>
+      ))}
+    </div>
+  </div>
+
+  {/* Info card */}
+  <div style={{ background:"#FFFDE7", borderRadius:16, padding:"14px", border:"1.5px solid #FFD93D50" }}>
+    <div style={{ fontSize:12, fontWeight:700, color:"#F57F17", marginBottom:6 }}>💡 ทำไม Emoeat ถึงแนะนำอาหารตามอารมณ์?</div>
+    <div style={{ fontSize:12, color:"#795548", lineHeight:1.6 }}>
+      อาหารและอารมณ์มีความสัมพันธ์กันโดยตรงผ่านระบบลำไส้-สมอง สารอาหารบางชนิดช่วยกระตุ้นการผลิตเซโรโทนิน โดพามีน และลดฮอร์โมนเครียด ทำให้อารมณ์ดีขึ้นได้จริง 🧠
+    </div>
+  </div>
+</div>
+```
+
+);
+}
+
+/* ─── CALENDAR ───────────────────────────────────────── */
+function CalendarPage({ history }) {
+const today = new Date();
+const [curDate, setCurDate] = useState(today);
+const [selected, setSelected] = useState(today.getDate());
+
+const year  = curDate.getFullYear();
+const month = curDate.getMonth();
+const firstDay    = new Date(year,month,1).getDay();
+const daysInMonth = new Date(year,month+1,0).getDate();
+const dateKey = d => `${year}-${month+1}-${d}`;
+const dayData = history[dateKey(selected)];
+
+const cells = [];
+for (let i=0;i<firstDay;i++) cells.push(null);
+for (let d=1;d<=daysInMonth;d++) cells.push(d);
+
+return (
+<div style={{ flex:1, overflowY:“auto”, padding:“16px 16px 8px” }}>
+<div style={{ background:”#1B5E20”, borderRadius:20, padding:“16px”, marginBottom:14, color:“white” }}>
+<div style={{ display:“flex”, justifyContent:“space-between”, alignItems:“center”, marginBottom:14 }}>
+<button onClick={()=>setCurDate(new Date(year,month-1,1))} style={{ background:“rgba(255,255,255,.2)”, border:“none”, color:“white”, borderRadius:10, padding:“6px 12px”, cursor:“pointer”, fontSize:18 }}>‹</button>
+<div style={{ fontWeight:800, fontSize:18 }}>{MONTHS_EN[month]} {year}</div>
+<button onClick={()=>setCurDate(new Date(year,month+1,1))} style={{ background:“rgba(255,255,255,.2)”, border:“none”, color:“white”, borderRadius:10, padding:“6px 12px”, cursor:“pointer”, fontSize:18 }}>›</button>
+</div>
+<div style={{ display:“grid”, gridTemplateColumns:“repeat(7,1fr)”, gap:4 }}>
+{DAYS_TH.map(d=><div key={d} style={{ textAlign:“center”, fontSize:12, opacity:.7 }}>{d}</div>)}
+{cells.map((d,i)=>(
+<button key={i} onClick={()=>d&&setSelected(d)}
+style={{ background:d===selected?“white”:d===today.getDate()&&month===today.getMonth()?“rgba(255,255,255,.3)”:“transparent”,
+color:d===selected?”#1B5E20”:“white”, border:“none”, borderRadius:10, padding:“8px 4px”,
+cursor:d?“pointer”:“default”, fontWeight:d===selected?700:400, fontSize:14, transition:“all .15s” }}>
+{d||””}
+</button>
+))}
+</div>
+</div>
+<div style={{ background:“white”, borderRadius:20, padding:“16px”, boxShadow:“0 2px 12px rgba(0,0,0,.06)” }}>
+<div style={{ fontWeight:700, color:”#2E7D32”, marginBottom:12 }}>ประวัติบันทึกการกิน</div>
+<div style={{ background:”#E8F5E9”, borderRadius:10, padding:“4px 12px”, display:“inline-block”, fontSize:12, color:”#4CAF50”, marginBottom:12, fontWeight:600 }}>
+วันที่ {selected} {MONTHS_FULL[month]} {year+543}
+</div>
+{dayData ? (
+<>
+<div style={{ background:“linear-gradient(135deg,#4CAF50,#66BB6A)”, borderRadius:14, padding:“14px”, textAlign:“center”, marginBottom:12, color:“white” }}>
+<div style={{ fontWeight:800, fontSize:22 }}>{dayData.total} กิโลแคลอรี่</div>
+</div>
+{dayData.foods.map((f,i)=>(
+<div key={i} style={{ marginBottom:8 }}>
+<div style={{ fontWeight:600, fontSize:14 }}>{f.emoji} {f.name}</div>
+<div style={{ fontSize:13, color:”#888” }}>{f.cal} cal</div>
+</div>
+))}
+</>
+) : (
+<div style={{ textAlign:“center”, color:”#bbb”, padding:“24px 0”, fontSize:14 }}>ไม่มีข้อมูลในวันนี้</div>
+)}
+</div>
+</div>
+);
+}
+
+/* ─── Monthly SVG chart ──────────────────────────────── */
+function MonthlyChart({ days, calGoal }) {
+if (!days || days.length===0) return <div style={{ textAlign:“center”, color:”#bbb”, padding:24 }}>ไม่มีข้อมูล</div>;
+const W=330, H=140;
+const PAD={ top:18, right:12, bottom:30, left:40 };
+const cW=W-PAD.left-PAD.right, cH=H-PAD.top-PAD.bottom;
+const minV=1200, maxV=2600;
+const sy = v => PAD.top + cH - ((v-minV)/(maxV-minV))*cH;
+const barW = Math.max(cW/days.length - 1.5, 3);
+const pts = days.map((v,i)=>`${PAD.left+i*(cW/days.length)+barW/2},${sy(v)}`).join(” “);
+const goalY = sy(calGoal);
+const yTicks = [1400,1600,1800,2000,2200,2400];
+return (
+<svg width=“100%” viewBox={`0 0 ${W} ${H}`} style={{ display:“block”, overflow:“visible” }}>
+{yTicks.map(v => {
+const y=sy(v);
+return <g key={v}><line x1={PAD.left} y1={y} x2={W-PAD.right} y2={y} stroke="#E8F5E9" strokeWidth="1"/><text x={PAD.left-4} y={y+4} textAnchor="end" fontSize="8" fill="#bbb">{v}</text></g>;
+})}
+<line x1={PAD.left} y1={goalY} x2={W-PAD.right} y2={goalY} stroke="#FF8A65" strokeWidth="1.2" strokeDasharray="5 3"/>
+<text x={W-PAD.right+2} y={goalY+4} fontSize="7" fill="#FF8A65">เป้า</text>
+{days.map((v,i)=>{
+const x=PAD.left+i*(cW/days.length)+0.5, bH=((v-minV)/(maxV-minV))*cH, y=PAD.top+cH-bH;
+return <rect key={i} x={x} y={y} width={barW} height={bH} fill={v>calGoal?”#EF9A9A”:”#A5D6A7”} rx=“2” opacity=”.9”/>;
+})}
+<polyline points={pts} fill="none" stroke="#2E7D32" strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round"/>
+{days.map((_,i)=>{
+if(i===0||(i+1)%5!==0) return null;
+const x=PAD.left+i*(cW/days.length)+barW/2;
+return <text key={i} x={x} y={H-PAD.bottom+11} textAnchor="middle" fontSize="8" fill="#999">{i+1}</text>;
+})}
+<line x1={PAD.left} y1={PAD.top} x2={PAD.left} y2={PAD.top+cH} stroke="#ddd" strokeWidth="1"/>
+<line x1={PAD.left} y1={PAD.top+cH} x2={W-PAD.right} y2={PAD.top+cH} stroke="#ddd" strokeWidth="1"/>
+</svg>
+);
+}
+
+/* ─── PROGRESS ───────────────────────────────────────── */
+function ProgressPage({ foods, calGoal, profile }) {
+const today=new Date();
+const totalCal=foods.reduce((a,f)=>a+f.cal,0);
+const totalCarb=foods.reduce((a,f)=>a+f.carb,0);
+const totalProt=foods.reduce((a,f)=>a+f.protein,0);
+const totalFat=foods.reduce((a,f)=>a+f.fat,0);
+const pct=Math.min(Math.round((totalCal/calGoal)*100),100);
+const [cYear,setCYear]=useState(today.getFullYear());
+const [cMonth,setCMonth]=useState(today.getMonth());
+const key=`${cYear}-${cMonth+1}`;
+const days=MONTHLY_DATA[key]||[];
+const avgCal=days.length?Math.round(days.reduce((a,v)=>a+v,0)/days.length):null;
+const overDays=days.filter(v=>v>calGoal).length;
+const maxDay=days.length?Math.max(…days):null;
+const minDay=days.length?Math.min(…days):null;
+const prevMonth=()=>{if(cMonth===0){setCYear(y=>y-1);setCMonth(11);}else setCMonth(m=>m-1);};
+const nextMonth=()=>{if(cMonth===11){setCYear(y=>y+1);setCMonth(0);}else setCMonth(m=>m+1);};
+const weekData=[1850,2100,1950,2050,1780,totalCal||1400,null];
+const wDays=[“จ”,“อ”,“พ”,“พฤ”,“ศ”,“ส”,“อา”];
+
+return (
+<div style={{ flex:1, overflowY:“auto”, padding:“16px 16px 8px” }}>
+<div style={{ background:“white”, borderRadius:20, padding:“16px”, marginBottom:14, boxShadow:“0 2px 12px rgba(0,0,0,.06)” }}>
+<div style={{ marginBottom:12 }}><span style={{ background:”#E8F5E9”, borderRadius:8, padding:“2px 10px”, fontSize:13, fontWeight:700, color:”#4CAF50” }}>เป้าหมายวันนี้</span></div>
+<div style={{ display:“flex”, alignItems:“center”, gap:20, marginBottom:16 }}>
+<div style={{ position:“relative”, width:88, height:88, flexShrink:0 }}>
+<svg width="88" height="88" viewBox="0 0 88 88">
+<circle cx="44" cy="44" r="34" fill="none" stroke="#E8F5E9" strokeWidth="10"/>
+<circle cx=“44” cy=“44” r=“34” fill=“none” stroke=”#4CAF50” strokeWidth=“10” strokeLinecap=“round”
+strokeDasharray={`${2*Math.PI*34*pct/100} ${2*Math.PI*34}`} strokeDashoffset={2*Math.PI*34*0.25}/>
+</svg>
+<div style={{ position:“absolute”, inset:0, display:“flex”, alignItems:“center”, justifyContent:“center”, fontWeight:800, color:”#2E7D32”, fontSize:17 }}>{pct}%</div>
+</div>
+<div>
+<div style={{ fontSize:27, fontWeight:800, color:”#1B5E20” }}>{totalCal.toLocaleString()}</div>
+<div style={{ fontSize:12, color:”#81C784” }}>/ {calGoal.toLocaleString()} กิโลแคลอรี่</div>
+<div style={{ marginTop:6, background:”#FFF3E0”, borderRadius:8, padding:“4px 10px”, fontSize:12, color:”#FF8F00”, display:“inline-block”, fontWeight:600 }}>🔥 เหลืออีก {Math.max(calGoal-totalCal,0)} kcal</div>
+</div>
+</div>
+<div style={{ display:“grid”, gridTemplateColumns:“1fr 1fr 1fr”, gap:8 }}>
+{[{label:“คาร์บ”,val:totalCarb,goal:300,color:”#FF8A65”,icon:“🌾”},{label:“โปรตีน”,val:totalProt,goal:130,color:”#42A5F5”,icon:“🥩”},{label:“ไขมัน”,val:totalFat,goal:67,color:”#AB47BC”,icon:“🫒”}].map(n=>(
+<div key={n.label} style={{ background:”#FAFAFA”, borderRadius:14, padding:“10px 10px” }}>
+<div style={{ fontSize:11, color:”#aaa”, marginBottom:3 }}>{n.icon} {n.label}</div>
+<div style={{ fontWeight:800, fontSize:15, color:”#333” }}>{n.val}<span style={{ fontSize:10, fontWeight:400 }}> ก</span></div>
+<div style={{ fontSize:10, color:”#aaa”, marginBottom:3 }}>เป้า {n.goal} ก</div>
+<div style={{ background:”#EEE”, borderRadius:99, height:4 }}><div style={{ width:`${Math.min((n.val/n.goal)*100,100)}%`, height:“100%”, background:n.color, borderRadius:99 }}/></div>
+</div>
+))}
+</div>
+</div>
+
+```
+  <div style={{ background:"white", borderRadius:20, padding:"16px", marginBottom:14, boxShadow:"0 2px 12px rgba(0,0,0,.06)" }}>
+    <div style={{ marginBottom:12 }}><span style={{ background:"#E8F5E9", borderRadius:8, padding:"2px 10px", fontSize:13, fontWeight:700, color:"#4CAF50" }}>ความก้าวหน้าสัปดาห์นี้</span></div>
+    <div style={{ display:"flex", justifyContent:"space-between" }}>
+      {wDays.map((d,i)=>{
+        const val=weekData[i], isToday=i===5;
+        return (
+          <div key={i} style={{ display:"flex", flexDirection:"column", alignItems:"center", gap:4 }}>
+            <div style={{ fontSize:11, color:"#aaa" }}>{d}</div>
+            <div style={{ width:34, height:34, borderRadius:"50%", background:!val?"#F5F5F5":isToday?"#FF8F00":"#4CAF50", display:"flex", alignItems:"center", justifyContent:"center", fontSize:!val?16:13, color:!val?"#DDD":"white", fontWeight:700 }}>
+              {!val?"−":isToday?"★":"✓"}
+            </div>
+            <div style={{ fontSize:10, color:"#aaa" }}>{val?val.toLocaleString():"−"}</div>
+          </div>
+        );
+      })}
+    </div>
+  </div>
+
+  <div style={{ background:"white", borderRadius:20, padding:"16px", marginBottom:14, boxShadow:"0 2px 12px rgba(0,0,0,.06)" }}>
+    <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:10 }}>
+      <span style={{ background:"#E8F5E9", borderRadius:8, padding:"2px 10px", fontSize:13, fontWeight:700, color:"#4CAF50" }}>📈 กราฟรายเดือน</span>
+      <div style={{ display:"flex", alignItems:"center", gap:6 }}>
+        <button onClick={prevMonth} style={{ background:"#F1F8E9", border:"none", borderRadius:8, width:28, height:28, cursor:"pointer", fontSize:15, color:"#2E7D32", display:"flex", alignItems:"center", justifyContent:"center" }}>‹</button>
+        <span style={{ fontSize:13, fontWeight:700, color:"#2E7D32", minWidth:72, textAlign:"center" }}>{MONTHS_TH[cMonth]} {cYear}</span>
+        <button onClick={nextMonth} style={{ background:"#F1F8E9", border:"none", borderRadius:8, width:28, height:28, cursor:"pointer", fontSize:15, color:"#2E7D32", display:"flex", alignItems:"center", justifyContent:"center" }}>›</button>
+      </div>
+    </div>
+    <div style={{ display:"flex", gap:12, marginBottom:10, fontSize:10, flexWrap:"wrap" }}>
+      {[{color:"#A5D6A7",label:"ต่ำกว่าเป้า",shape:"rect"},{color:"#EF9A9A",label:"เกินเป้า",shape:"rect"},{color:"#2E7D32",label:"แนวโน้ม",shape:"line"},{color:"#FF8A65",label:"เป้าหมาย",shape:"dash"}].map(l=>(
+        <div key={l.label} style={{ display:"flex", alignItems:"center", gap:4 }}>
+          {l.shape==="rect"&&<span style={{ width:12, height:10, background:l.color, borderRadius:2, display:"inline-block" }}/>}
+          {l.shape==="line"&&<span style={{ width:18, height:2, background:l.color, display:"inline-block", borderRadius:2 }}/>}
+          {l.shape==="dash"&&<span style={{ width:18, height:0, display:"inline-block", borderTop:`2px dashed ${l.color}` }}/>}
+          <span style={{ color:"#888" }}>{l.label}</span>
+        </div>
+      ))}
+    </div>
+    <MonthlyChart days={days} calGoal={calGoal}/>
+    <div style={{ textAlign:"right", fontSize:9, color:"#bbb", marginTop:2 }}>วันที่ในเดือน</div>
+    {days.length>0&&(
+      <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr 1fr 1fr", gap:6, marginTop:12 }}>
+        {[{label:"ค่าเฉลี่ย",val:`${avgCal?.toLocaleString()}`,unit:"kcal",color:"#4CAF50"},{label:"วันเกินเป้า",val:`${overDays}`,unit:"วัน",color:"#EF9A9A"},{label:"สูงสุด",val:`${maxDay?.toLocaleString()}`,unit:"kcal",color:"#FF8A65"},{label:"ต่ำสุด",val:`${minDay?.toLocaleString()}`,unit:"kcal",color:"#42A5F5"}].map(s=>(
+          <div key={s.label} style={{ background:"#FAFAFA", borderRadius:12, padding:"8px 8px", textAlign:"center" }}>
+            <div style={{ fontSize:13, fontWeight:800, color:s.color }}>{s.val}</div>
+            <div style={{ fontSize:9, color:"#aaa", marginTop:1 }}>{s.unit}</div>
+            <div style={{ fontSize:9, color:"#bbb" }}>{s.label}</div>
+          </div>
+        ))}
+      </div>
+    )}
+    <div style={{ marginTop:14, background:"#F9FBF7", borderRadius:14, padding:"12px 14px" }}>
+      <div style={{ fontSize:12, fontWeight:700, color:"#2E7D32", marginBottom:8 }}>😊 อารมณ์ที่บันทึกในเดือนนี้</div>
+      <div style={{ display:"flex", gap:6, flexWrap:"wrap" }}>
+        {[{emoji:"😊",label:"สุข",n:12},{emoji:"😤",label:"เครียด",n:7},{emoji:"😴",label:"เหนื่อย",n:5},{emoji:"😢",label:"เศร้า",n:3},{emoji:"🤩",label:"ตื่นเต้น",n:4}].map(e=>(
+          <div key={e.label} style={{ background:"white", borderRadius:10, padding:"5px 9px", display:"flex", alignItems:"center", gap:4, fontSize:11, boxShadow:"0 1px 4px rgba(0,0,0,.06)" }}>
+            <span>{e.emoji}</span><span style={{ fontWeight:600, color:"#555" }}>{e.label}</span>
+            <span style={{ background:"#E8F5E9", borderRadius:99, padding:"0 6px", color:"#4CAF50", fontWeight:700 }}>{e.n}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  </div>
+</div>
+```
+
+);
+}
+
+/* ─── PROFILE ────────────────────────────────────────── */
+function ProfilePage({ profile, onSave }) {
+const [editing,setEditing]=useState(false);
+const [form,setForm]=useState(profile);
+const bmi=form.weight&&form.height?(form.weight/((form.height/100)**2)).toFixed(1):null;
+const bmr=form.weight&&form.height&&form.age?(form.gender===“ชาย”?Math.round(88.36+13.4*form.weight+4.8*form.height-5.7*form.age):Math.round(447.6+9.25*form.weight+3.1*form.height-4.3*form.age)):null;
+const bmiLabel=b=>b<18.5?“ต่ำกว่าเกณฑ์”:b<23?“ปกติ”:b<25?“น้ำหนักเกิน”:“อ้วน”;
+return (
+<div style={{ flex:1, overflowY:“auto”, padding:“16px 16px 8px” }}>
+<div style={{ background:“linear-gradient(135deg,#81C784,#4CAF50)”, borderRadius:20, padding:“24px 16px”, textAlign:“center”, marginBottom:14 }}>
+<div style={{ width:70, height:70, background:“rgba(255,255,255,.3)”, borderRadius:“50%”, display:“flex”, alignItems:“center”, justifyContent:“center”, fontSize:36, margin:“0 auto 8px” }}>👤</div>
+<div style={{ color:“white”, fontWeight:700, fontSize:15 }}>{profile.name||“โปรไฟล์ของฉัน”}</div>
+</div>
+<div style={{ background:“white”, borderRadius:20, padding:“16px”, marginBottom:14, boxShadow:“0 2px 12px rgba(0,0,0,.06)” }}>
+<div style={{ display:“flex”, justifyContent:“space-between”, alignItems:“center”, marginBottom:14 }}>
+<span style={{ fontWeight:700, color:”#2E7D32”, fontSize:15 }}>ข้อมูลส่วนตัว</span>
+<button onClick={()=>editing?(onSave(form),setEditing(false)):setEditing(true)} style={{ background:editing?”#4CAF50”:”#E8F5E9”, color:editing?“white”:”#4CAF50”, border:“none”, borderRadius:10, padding:“6px 14px”, cursor:“pointer”, fontWeight:700, fontSize:13 }}>
+{editing?“✓ บันทึก”:“✏️ แก้ไข”}
+</button>
+</div>
+{[{label:“ชื่อ”,key:“name”,type:“text”,ph:“ชื่อของคุณ”},{label:“น้ำหนัก (กิโลกรัม)”,key:“weight”,type:“number”,ph:“kg”},{label:“ส่วนสูง (เซนติเมตร)”,key:“height”,type:“number”,ph:“cm”},{label:“อายุ (ปี)”,key:“age”,type:“number”,ph:“ปี”}].map(f=>(
+<div key={f.key} style={{ marginBottom:12 }}>
+<div style={{ fontSize:13, color:”#888”, marginBottom:4 }}>{f.label}</div>
+{editing?<input type={f.type} value={form[f.key]||””} onChange={e=>setForm({…form,[f.key]:e.target.value})} placeholder={f.ph} style={{ width:“100%”, padding:“9px 12px”, border:“1.5px solid #C8E6C9”, borderRadius:10, fontSize:14, outline:“none”, boxSizing:“border-box” }}/>:<div style={{ fontWeight:600, color:”#333”, fontSize:15 }}>{form[f.key]||“−”}</div>}
+</div>
+))}
+<div>
+<div style={{ fontSize:13, color:”#888”, marginBottom:4 }}>เพศ</div>
+{editing?<div style={{ display:“flex”, gap:8 }}>{[“ชาย”,“หญิง”].map(g=><button key={g} onClick={()=>setForm({…form,gender:g})} style={{ flex:1, padding:10, border:“1.5px solid”, borderColor:form.gender===g?”#4CAF50”:”#ddd”, borderRadius:10, background:form.gender===g?”#E8F5E9”:“white”, fontWeight:form.gender===g?700:400, cursor:“pointer” }}>{g}</button>)}</div>:<div style={{ fontWeight:600, color:”#333” }}>{form.gender||“−”}</div>}
+</div>
+</div>
+<div style={{ background:“white”, borderRadius:20, padding:“16px”, boxShadow:“0 2px 12px rgba(0,0,0,.06)” }}>
+<div style={{ fontWeight:700, color:”#4CAF50”, marginBottom:12, fontSize:14 }}>ตัวชี้วัดสุขภาพ</div>
+<div style={{ background:”#F1F8E9”, borderRadius:14, padding:“12px 14px”, marginBottom:8 }}>
+<div style={{ fontSize:13, color:”#888”, marginBottom:4 }}>ดัชนีมวลกาย (BMI)</div>
+<div style={{ fontWeight:800, fontSize:18, color:”#2E7D32” }}>{bmi||“−”} {bmi&&<span style={{ fontSize:13, fontWeight:400, color:”#888” }}>({bmiLabel(parseFloat(bmi))})</span>}</div>
+</div>
+<div style={{ background:”#F1F8E9”, borderRadius:14, padding:“12px 14px” }}>
+<div style={{ fontSize:13, color:”#888”, marginBottom:4 }}>อัตราการเผาผลาญพื้นฐาน (BMR)</div>
+<div style={{ fontWeight:800, fontSize:18, color:”#2E7D32” }}>{bmr?`${bmr.toLocaleString()} kcal/วัน`:“−”}</div>
+</div>
+</div>
+</div>
+);
+}
+
+/* ─── MAIN APP ───────────────────────────────────────── */
+export default function App() {
+const [tab,    setTab]    = useState(“home”);
+const [foods,  setFoods]  = useState([{…FOOD_DB[0]},{…FOOD_DB[1]}]);
+const [profile,setProfile]= useState({name:””,weight:””,height:””,age:””,gender:””});
+const calGoal=2000, today=new Date();
+const todayKey=`${today.getFullYear()}-${today.getMonth()+1}-${today.getDate()}`;
+const history={
+[todayKey]:{ total:foods.reduce((a,f)=>a+f.cal,0), foods },
+[`${today.getFullYear()}-${today.getMonth()+1}-1`]:{ total:2300, foods:[{emoji:“🍚”,name:“ข้าวสวย”,cal:200},{emoji:“🍗”,name:“อกไก่ย่าง”,cal:165}] },
+};
+
+return (
+<div style={{ fontFamily:”‘Nunito’,‘Sarabun’,sans-serif”, maxWidth:390, margin:“0 auto”, height:“100vh”, display:“flex”, flexDirection:“column”, background:”#F9FBF7”, overflow:“hidden” }}>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&family=Sarabun:wght@400;600;700;800&display=swap" rel="stylesheet"/>
+<div style={{ background:“linear-gradient(180deg,#C8E6C9 0%,#F9FBF7 100%)”, padding:“12px 16px 8px”, display:“flex”, justifyContent:“space-between”, alignItems:“center”, flexShrink:0 }}>
+<Logo size={36}/>
+{tab===“home”&&<div style={{ fontSize:13, color:”#4CAF50”, fontWeight:600, background:”#E8F5E9”, borderRadius:10, padding:“4px 10px” }}>
+{`วัน${DAY_NAMES[today.getDay()]} ที่ ${today.getDate()} ${MONTHS_TH[today.getMonth()]} ${today.getFullYear()+543}`}
+</div>}
+</div>
+<div style={{ flex:1, display:“flex”, flexDirection:“column”, overflow:“hidden” }}>
+{tab===“home”     && <HomePage     foods={foods} onAddFood={f=>setFoods([…foods,f])} calGoal={calGoal}/>}
+{tab===“calendar” && <CalendarPage history={history}/>}
+{tab===“emotion”  && <EmotionPage/>}
+{tab===“progress” && <ProgressPage foods={foods} calGoal={calGoal} profile={profile}/>}
+{tab===“profile”  && <ProfilePage  profile={profile} onSave={setProfile}/>}
+</div>
+<NavBar active={tab} onNav={setTab}/>
+</div>
+);
+}
